@@ -53,7 +53,7 @@ path=(~/dotfiles/scripts/ $path)
 export GPG_TTY=$TTY
 export BROWSER=brave-beta
 export EDITOR=nvim
-export PAGER='moar -style dracula -no-linenumbers'
+export PAGER='moor -style dracula -no-linenumbers'
 export MANPAGER='nvim +Man!'
 export TERM=xterm-256color
 export VISUAL=nvim
@@ -122,6 +122,8 @@ alias mkdir='mkdir -p'
 alias qalc='qalc -t'
 alias r='paru -Rs'
 alias rg='rg --hidden --no-ignore --no-messages'
+alias cleanup='cleanup-arch'                 # уборка диска (интерактивно)
+alias cleanup-dry='cleanup-arch --dry-run'   # показать, что будет удалено
 alias rmf='rm -rf'
 alias stow='stow --no-folding -Rv'
 alias sv='sudoedit'
@@ -134,3 +136,5 @@ setopt auto_menu  # require an extra TAB press to open the completion menu
 
 eval "$(fnm env --use-on-cd)"
 eval "$(zoxide init zsh)"
+export PATH="$HOME/.npm-global/bin:$PATH"
+export NPM_CONFIG_PREFIX="$HOME/.npm-global"
