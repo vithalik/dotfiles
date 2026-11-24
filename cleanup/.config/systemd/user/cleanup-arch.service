@@ -1,0 +1,9 @@
+[Unit]
+Description=Arch cleanup: package and tool caches
+Documentation=file:%h/dotfiles/scripts/cleanup-arch
+
+[Service]
+Type=oneshot
+ExecStart=%h/dotfiles/scripts/cleanup-arch --caches-only
+Nice=10
+IOSchedulingClass=idle

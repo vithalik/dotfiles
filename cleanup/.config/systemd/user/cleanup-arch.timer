@@ -1,0 +1,12 @@
+[Unit]
+Description=Run Arch cache cleanup monthly
+
+[Timer]
+OnCalendar=monthly
+# если машина была выключена — запустить при следующем включении
+Persistent=true
+# разброс до часа, чтобы не долбить зеркала/диск в одну секунду
+RandomizedDelaySec=1h
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,171 @@
+#!/usr/bin/env bash
+#
+# cleanup-arch.sh — безопасная уборка Arch Linux
+#
+# Использование:
+#   ./cleanup-arch.sh             интерактивно, спрашивает перед каждым шагом
+#   ./cleanup-arch.sh --yes       без вопросов (кроме sudo-пароля)
+#   ./cleanup-arch.sh --dry-run   только показать, что будет сделано
+#   ./cleanup-arch.sh --caches-only  только кэши (без sudo) — для таймера
+#   ./cleanup-arch.sh -h          эта справка
+#
+# Пользовательские данные кладутся в корзину (trash) — восстановимы.
+# Кэши чистятся родными командами. Пакеты удаляются только с подтверждением.
+
+set -uo pipefail
+
+YES=0
+DRY=0
+CACHES_ONLY=0
+for arg in "$@"; do
+	case "$arg" in
+		-y|--yes) YES=1 ;;
+		-n|--dry-run) DRY=1 ;;
+		--caches-only) CACHES_ONLY=1; YES=1 ;;
+		-h|--help) sed -n '2,13p' "$0"; exit 0 ;;
+		*) printf 'Неизвестный аргумент: %s\n' "$arg" >&2; exit 1 ;;
+	esac
+done
+
+if [ -t 1 ]; then
+	B=$'\e[1m'; R=$'\e[31m'; G=$'\e[32m'; Y=$'\e[33m'; D=$'\e[2m'; N=$'\e[0m'
+else
+	B=''; R=''; G=''; Y=''; D=''; N=''
+fi
+
+ok()   { printf '%s✔%s %s\n' "$G" "$N" "$*"; }
+info() { printf '%s•%s %s\n' "$B" "$N" "$*"; }
+warn() { printf '%s!%s %s\n' "$Y" "$N" "$*"; }
+err()  { printf '%s✘%s %s\n' "$R" "$N" "$*"; }
+
+confirm() {
+	[ "$YES" -eq 1 ] && return 0
+	local ans
+	read -r -p "$1 [y/N] " ans
+	[[ "$ans" =~ ^[Yy]$ ]]
+}
+
+run() {
+	local desc="$1"; shift
+	if [ "$DRY" -eq 1 ]; then
+		info "[dry-run] $desc"
+		printf '   %s%s%s\n' "$D" "$*" "$N"
+		return 0
+	fi
+	printf '%s→%s %s\n' "$B" "$N" "$desc"
+	"$@" || warn "команда завершилась с ошибкой: $*"
+}
+
+section() { printf '\n%s══ %s ══%s\n' "$B" "$1" "$N"; }
+
+# удалить в корзину (если установлена), иначе — отказ
+safe_trash() {
+	local p found=0
+	for p in "$@"; do
+		[ -e "$p" ] || continue
+		found=1
+		if command -v trash >/dev/null 2>&1; then
+			run "в корзину: $p" trash "$p"
+		else
+			err "нет команды trash (пакет trash-cli) — пропускаю: $p"
+		fi
+	done
+	[ "$found" -eq 0 ] && info "нечего удалять"
+	return 0
+}
+
+human_free() { df --output=avail -h / | tail -1 | tr -d ' '; }
+
+if ! command -v trash >/dev/null 2>&1; then
+	warn "trash-cli не установлен. Установи: sudo pacman -S trash-cli"
+	warn "Без него пользовательские данные удаляться не будут."
+fi
+
+printf '%sСвободно до: %s%s\n' "$B" "$(human_free)" "$N"
+
+##############################################################################
+if [ "$CACHES_ONLY" -eq 0 ]; then
+section "1. Мёртвые данные (приложения не установлены)"
+info "Chrome 5.3G + 2.3G, Opera 0.1G, winetricks 1.6G, битые симлинки Steam"
+if confirm "Удалить эти данные?"; then
+	safe_trash ~/.config/google-chrome ~/.cache/google-chrome \
+		~/.config/opera ~/.cache/opera ~/.cache/winetricks
+	[ -L ~/.steampath ] && run "удалить битый симлинк .steampath" rm -f ~/.steampath
+	[ -L ~/.steampid ] && run "удалить битый симлинк .steampid" rm -f ~/.steampid
+fi
+fi
+
+##############################################################################
+section "2. Кэши (пересоздаются автоматически)"
+info "paru ~45G, ccache 2.5G, go-build 2.4G, npm 2.3G, pip 1G, uv и прочее"
+if confirm "Очистить кэши?"; then
+	command -v paru >/dev/null && run "paru: чистка AUR-сборок" paru -Sc --noconfirm
+	command -v ccache >/dev/null && run "ccache: очистка" ccache -C
+	command -v go >/dev/null && [ -d ~/.cache/go-build ] && run "go: очистка build-кэша" go clean -cache
+	command -v npm >/dev/null && run "npm: очистка кэша" npm cache clean --force
+	command -v pip >/dev/null && run "pip: очистка кэша" pip cache purge
+	command -v uv >/dev/null && run "uv: очистка кэша" uv cache clean
+	[ -d ~/.cache/thumbnails ] && run "превью файлов" find ~/.cache/thumbnails -type f -delete
+	# эти кэши удаляем напрямую: их не нужно копить в корзине (таймер)
+	for c in ms-playwright httpdirfs chough; do
+		[ -d "$HOME/.cache/$c" ] && run "кэш: $c" rm -rf "$HOME/.cache/$c"
+	done
+fi
+
+##############################################################################
+if [ "$CACHES_ONLY" -eq 0 ]; then
+section "3. Старое и забытое (проверь глазами!)"
+info "Это НЕ мусор, а старые данные тулчейнов — удаляй, если не пользуешься"
+if [ -d ~/.gradle ]; then
+	confirm "Удалить ~/.gradle (306M, не трогалось с дек 2024)?" && safe_trash ~/.gradle
+fi
+if [ -d ~/.eclipse ]; then
+	confirm "Удалить ~/.eclipse (13M)?" && safe_trash ~/.eclipse
+fi
+if [ -d ~/.vscode/extensions ]; then
+	confirm "Удалить расширения VS Code ~/.vscode (261M)?" && safe_trash ~/.vscode
+fi
+[ -d ~/.config/PERMISSIONS_LINTER-nodejs ] && \
+	confirm "Удалить ~/.config/PERMISSIONS_LINTER-nodejs (7M, папка-призрак)?" && \
+	safe_trash ~/.config/PERMISSIONS_LINTER-nodejs
+
+##############################################################################
+section "4. Мёртвые пакеты (нужен sudo)"
+info "GE-Proton уже удалён ранее. Осталось: wine-стек и сироты"
+if confirm "Удалить wine-стек (~1 ГБ; Lutris/Bottles используют свои раннеры)?"; then
+	run "pacman: удаление wine-стека" \
+		sudo pacman -Rns --noconfirm wine wine-gecko wine-mono winetricks protontricks
+fi
+if confirm "Удалить пакеты-сироты?"; then
+	orphans=$(pacman -Qtdq 2>/dev/null)
+	if [ -n "$orphans" ]; then
+		# shellcheck disable=SC2086
+		run "pacman: удаление сирот" sudo pacman -Rns --noconfirm $orphans
+	else
+		ok "сирот нет"
+	fi
+fi
+
+##############################################################################
+section "5. Системное (нужен sudo)"
+if confirm "Урезать журнал systemd до 200 МБ (сейчас ~2.2 ГБ)?"; then
+	run "journalctl: vacuum" sudo journalctl --vacuum-size=200M
+fi
+warn "Кэш pacman (/var/cache/pacman/pkg, ~5 ГБ) НЕ трогаю — это страховка для отката."
+
+##############################################################################
+section "6. Корзина"
+if command -v trash-empty >/dev/null 2>&1; then
+	warn "В корзине могут лежать удалённые данные (Steam 4.2G и другое)."
+	if confirm "Очистить корзину окончательно?"; then
+		run "trash-empty" trash-empty
+	fi
+else
+	info "Очисти корзину вручную, когда убедишься, что ничего не нужно."
+fi
+
+fi
+##############################################################################
+printf '\n%s══ Готово ══%s\n' "$B" "$N"
+printf '%sСвободно после: %s%s\n' "$G" "$(human_free)" "$N"
+info "Проверь место: df -h /"
