@@ -1,0 +1,7 @@
+{
+  "lastChangelogVersion": "0.84.4",
+  "defaultProvider": "openrouter",
+  "defaultModel": "deepseek/deepseek-v4.1-flash",
+  "theme": "custom",
+  "defaultThinkingLevel": "off"
+}
