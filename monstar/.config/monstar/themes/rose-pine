@@ -1,0 +1,22 @@
+# Rosé Pine with a custom background.
+background = #030303
+foreground = #e0def4
+cursor-color = #e0def4
+cursor-text = #191724
+
+palette = 0=#26233a
+palette = 1=#eb6f92
+palette = 2=#9ccfd8
+palette = 3=#f6c177
+palette = 4=#31748f
+palette = 5=#c4a7e7
+palette = 6=#ebbcba
+palette = 7=#e0def4
+palette = 8=#47435d
+palette = 9=#ff98ba
+palette = 10=#c5f9ff
+palette = 11=#ffeb9e
+palette = 12=#5b9ab7
+palette = 13=#eed0ff
+palette = 14=#ffe5e3
+palette = 15=#fefcff

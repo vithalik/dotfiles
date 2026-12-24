@@ -1,0 +1,12 @@
+font-size = 12pt
+font-thicken = false
+adjust-cell-height = 3%
+
+window-padding-x = 7
+window-padding-y = 4
+background-opacity = 0.93
+theme = light:rose-pine-dawn,dark:rose-pine
+
+copy-highlight-duration = 0
+keybind = ctrl+insert=copy_to_clipboard
+keybind = shift+insert=paste_from_clipboard

@@ -1,0 +1,66 @@
+#!/usr/bin/env dash
+
+base=$1
+dest=$2
+px=$3
+py=$4
+pw=$5
+ph=$6
+ann=$7
+rad=$8
+runtimedir=$9
+
+tmp=$(mktemp -d "${runtimedir:-/tmp}/quickshell-screenshot-XXXXXX") || exit 1
+cleanup() {
+	rm -rf -- "$tmp" "$ann"
+}
+trap cleanup EXIT
+
+fail() {
+	notify-send -a screenshot -u critical "Screenshot" "Could not save capture"
+	exit 1
+}
+
+# Move base into our private temp dir right away so a quick next capture cannot race.
+mv -- "$base" "$tmp/base.ppm" || fail
+[ -n "$runtimedir" ] && rm -f -- "$runtimedir"/quickshell-screenshot-*.ppm
+base="$tmp/base.ppm"
+
+mkdir -p -- "$(dirname "$dest")" || fail
+
+{
+	read -r _
+	read -r bw bh
+} <"$base"
+[ -n "$bw" ] && [ -n "$bh" ] || fail
+
+[ "$px" -ge "$bw" ] && px=$((bw - 1))
+[ "$py" -ge "$bh" ] && py=$((bh - 1))
+[ $((px + pw)) -gt "$bw" ] && pw=$((bw - px))
+[ $((py + ph)) -gt "$bh" ] && ph=$((bh - py))
+
+out="${dest}[compression=1]"
+
+if [ -z "$ann" ] && [ "$rad" -le 0 ]; then
+	vips crop "$base" "$out" "$px" "$py" "$pw" "$ph" || fail
+elif [ -n "$ann" ] && [ "$rad" -le 0 ]; then
+	vips crop "$base" "$tmp/crop.v" "$px" "$py" "$pw" "$ph" || fail
+	vips composite2 "$tmp/crop.v" "$ann" "$out" over || fail
+else
+	vips crop "$base" "$tmp/crop.v" "$px" "$py" "$pw" "$ph" || fail
+	src="$tmp/crop.v"
+
+	if [ -n "$ann" ]; then
+		vips composite2 "$src" "$ann" "$tmp/comp.v" over || fail
+		vips extract_band "$tmp/comp.v" "$tmp/rgb.v" 0 --n 3 || fail
+		src="$tmp/rgb.v"
+	fi
+
+	printf '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %s %s"><rect rx="%s" width="%s" height="%s" fill="white"/></svg>' \
+		"$pw" "$ph" "$rad" "$pw" "$ph" >"$tmp/mask.svg"
+	vips extract_band "$tmp/mask.svg" "$tmp/mask.v" 3 || fail
+	vips bandjoin "$src $tmp/mask.v" "$out" || fail
+fi
+
+printf 'file://%s\r\n' "$dest" | wl-copy --type text/uri-list >/dev/null 2>&1 || fail
+notify-send -a screenshot -u low -t 3000 -i "$dest" -h "string:x-open-path:$dest" "Screenshot" "Saved and copied"

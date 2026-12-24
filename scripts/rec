@@ -1,0 +1,116 @@
+#!/usr/bin/env dash
+
+DIR="${HOME}/Videos/recordings"
+RUNTIME="${XDG_RUNTIME_DIR:-/tmp}"
+PIDFILE="${RUNTIME}/rec.pid"
+OUTFILE="${RUNTIME}/rec.out"
+STARTFILE="${RUNTIME}/rec.start"
+MODE="w"
+
+usage() {
+	cat <<EOF
+Usage: $(basename "$0") [-f|-w|-s]
+  -f  full screen (focused monitor)
+  -w  active window (default)
+  -s  select region via slurp
+Run again while recording to stop.
+EOF
+	exit 1
+}
+
+notify_shell() {
+	qs ipc call shell setRecording "$1" "$2" >/dev/null 2>&1 || true
+}
+
+cleanup_state() {
+	rm -f "$PIDFILE" "$OUTFILE" "$STARTFILE"
+	notify_shell false 0
+}
+
+# If already recording, stop cleanly.
+if [ -f "$PIDFILE" ]; then
+	pid=$(cat "$PIDFILE" 2>/dev/null)
+	out=$(cat "$OUTFILE" 2>/dev/null)
+
+	if [ -n "$pid" ] && [ "$(cat "/proc/$pid/comm" 2>/dev/null)" = "wl-screenrec" ]; then
+		kill -INT "$pid" 2>/dev/null
+
+		i=0
+		while kill -0 "$pid" 2>/dev/null && [ "$i" -lt 100 ]; do
+			sleep 0.05
+			i=$((i + 1))
+		done
+
+		cleanup_state
+
+		if [ -n "$out" ] && [ -s "$out" ]; then
+			printf 'file://%s\r\n' "$out" | wl-copy --type text/uri-list >/dev/null 2>&1
+			notify-send -a rec -u low -t 3000 -h "string:x-open-path:$out" "Recording" "Saved and copied"
+		else
+			notify-send -a rec -u critical "Recording" "Failed to save recording"
+		fi
+		exit 0
+	fi
+
+	cleanup_state
+fi
+
+while getopts ":fwsh" opt; do
+	case $opt in
+	f) MODE="f" ;;
+	w) MODE="w" ;;
+	s) MODE="s" ;;
+	h) usage ;;
+	\?)
+		printf 'Unknown option: -%s\n' "$OPTARG" >&2
+		usage
+		;;
+	esac
+done
+shift $((OPTIND - 1))
+
+GEOMETRY=""
+OUTPUT=""
+
+select_region() {
+	slurp -d -w 0 -b "#0000004d" -F "Iosevka Nerd Font"
+}
+
+case "$MODE" in
+f)
+	if [ -n "$HYPRLAND_INSTANCE_SIGNATURE" ]; then
+		OUTPUT=$(hyprctl -j monitors 2>/dev/null | jq -r '.[] | select(.focused) | .name' 2>/dev/null)
+	fi
+	;;
+w)
+	if [ -n "$HYPRLAND_INSTANCE_SIGNATURE" ]; then
+		GEOMETRY=$(hyprctl -j activewindow 2>/dev/null |
+			jq -r 'select(.size[0] > 0 and .size[1] > 0) | "\(.at[0] + 1),\(.at[1] + 1) \(.size[0] - 1)x\(.size[1] - 1)"')
+	else
+		GEOMETRY=$(select_region) || exit 0
+	fi
+	[ -n "$GEOMETRY" ] || exit 0
+	;;
+s)
+	GEOMETRY=$(select_region) || exit 0
+	[ -n "$GEOMETRY" ] || exit 0
+	;;
+esac
+
+mkdir -p "$DIR"
+OUT="${DIR}/$(date +%Y-%m-%d_%Hh%Mm%Ss).mp4"
+START=$(date +%s)
+
+set -- --no-hw --ffmpeg-encoder libx264 --encode-pixfmt yuv444p --ffmpeg-encoder-options preset=superfast,crf=18 --ffmpeg-muxer-options movflags=faststart -f "$OUT"
+if [ -n "$GEOMETRY" ]; then
+	set -- "$@" -g "$GEOMETRY"
+elif [ -n "$OUTPUT" ]; then
+	set -- "$@" -o "$OUTPUT"
+fi
+
+wl-screenrec "$@" >/dev/null 2>&1 &
+pid=$!
+printf '%s\n' "$pid" >"$PIDFILE"
+printf '%s\n' "$OUT" >"$OUTFILE"
+printf '%s\n' "$START" >"$STARTFILE"
+notify_shell true "$START"

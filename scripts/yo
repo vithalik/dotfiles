@@ -1,0 +1,33 @@
+#!/usr/bin/env dash
+
+if [ "$#" -eq 0 ]; then
+	printf 'usage: yo <prompt>\n' >&2
+	exit 1
+fi
+
+prompt=$*
+
+command=$(pi \
+	--provider opencode-go \
+	--model deepseek-v4.1-flash \
+	--thinking low \
+	--no-tools \
+	--no-extensions \
+	--no-skills \
+	--no-prompt-templates \
+	--no-session \
+	--no-themes \
+	--no-context-files \
+	--offline \
+	--system-prompt "output only one shell command that does what the user asks. do not use markdown or explain the command" \
+	-p "$prompt") || exit $?
+
+printf '%s\n' "$command" | bat --language sh --style plain --color always --paging never
+printf 'run it? [y/N] '
+read -r answer
+
+case $answer in
+y | Y | yes | YES | Yes)
+	"${SHELL:-/bin/sh}" -c "$command"
+	;;
+esac

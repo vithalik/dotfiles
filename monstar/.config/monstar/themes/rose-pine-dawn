@@ -1,0 +1,22 @@
+# Rosé Pine Dawn with a custom background.
+background = #eff1f5
+foreground = #575279
+cursor-color = #575279
+cursor-text = #faf4ed
+
+palette = 0=#f2e9e1
+palette = 1=#b4637a
+palette = 2=#56949f
+palette = 3=#ea9d34
+palette = 4=#286983
+palette = 5=#907aa9
+palette = 6=#d7827e
+palette = 7=#575279
+palette = 8=#fffdf5
+palette = 9=#df8aa0
+palette = 10=#7ebcc7
+palette = 11=#ffc55c
+palette = 12=#538faa
+palette = 13=#b8a1d2
+palette = 14=#ffaaa5
+palette = 15=#7c76a0

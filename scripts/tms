@@ -1,0 +1,114 @@
+#!/usr/bin/env bash
+set -eu
+
+STATE_FILE="${XDG_STATE_HOME:-$HOME/.local/state}/tms-recent"
+
+FZF_ARGS=(
+	--layout=default
+	--no-sort
+	--border=top
+	--no-separator
+	--no-info
+	--no-scrollbar
+	--gutter=' '
+	--pointer='>'
+	--prompt='> '
+	'--color=fg:7,fg+:7,bg:-1,bg+:-1,gutter:-1,border:8,hl:3,hl+:3,info:3,prompt:2,pointer:5,marker:5,spinner:3,header:8'
+)
+[[ -n ${TMS_POPUP:-} ]] && FZF_ARGS+=(--height=100%)
+
+list_sessions() {
+	tmux list-sessions -F '#{session_last_attached}	#{session_name}' 2>/dev/null |
+		sort -rn |
+		cut -f2-
+}
+
+record_recent() {
+	local dir=$1 now
+	printf -v now '%(%s)T' -1
+	mkdir -p "${STATE_FILE%/*}"
+	{
+		printf '%s\t%s\n' "$now" "$dir"
+		if [[ -r $STATE_FILE ]]; then
+			awk -F'\t' -v d="$dir" '$2 != d' "$STATE_FILE"
+		fi
+	} >|"${STATE_FILE}.tmp" && mv -f "${STATE_FILE}.tmp" "$STATE_FILE"
+}
+
+list_repos() {
+	{
+		printf 'M\t%s\t%s\n' "$(stat -c %Y "$HOME/dotfiles/.git" 2>/dev/null || echo 0)" "$HOME/dotfiles"
+		fd -H -d 3 '^\.git$' "$HOME/projects" -X stat -c $'M\t%Y\t%n' 2>/dev/null |
+			sed 's:/\.git/*$::'
+		if [[ -r $STATE_FILE ]]; then
+			awk -F'\t' '{ printf "R\t%s\t%s\n", $1, $2 }' "$STATE_FILE"
+		fi
+		tmux list-sessions -F $'T\t#{session_last_attached}\t#{session_name}' 2>/dev/null || true
+	} | awk -F'\t' -v home="$HOME" -v base="$HOME/projects/" '
+		$1 == "M" { dirs[$3] = ($2 + 0 > dirs[$3] + 0 ? $2 + 0 : dirs[$3] + 0) }
+		$1 == "R" { rec[$3] = ($2 + 0 > rec[$3] + 0 ? $2 + 0 : rec[$3] + 0) }
+		$1 == "T" { sess[$3] = ($2 + 0 > sess[$3] + 0 ? $2 + 0 : sess[$3] + 0) }
+		END {
+			for (d in dirs) {
+				label = (d == home "/dotfiles") ? "dotfiles" : d
+				sub("^" base, "", label)
+				n = split(d, parts, "/")
+				sname = parts[n]
+				gsub(/[.:]/, "_", sname)
+				ts = dirs[d]
+				if (rec[d] > ts) ts = rec[d]
+				if (sess[sname] > ts) ts = sess[sname]
+				printf "%d\t%s\t%s\n", ts, label, d
+			}
+		}
+	' | sort -t$'\t' -k1,1nr | cut -f2-
+}
+
+pick_repo() {
+	local selected
+	selected=$(list_repos | fzf "${FZF_ARGS[@]}" --delimiter=$'\t' --with-nth=1) || return 1
+	[[ -n $selected ]] || return 1
+	printf '%s' "$selected" | cut -f2-
+}
+
+switch_to() {
+	local name=$1 dir=${2:-}
+	[[ -n $dir ]] && record_recent "$dir"
+	if ! tmux has-session -t "=$name" 2>/dev/null; then
+		[[ -n $dir ]] || return 1
+		local cols=80 lines=24
+		if [[ -n ${TMUX:-} ]]; then
+			read -r cols lines < <(tmux display-message -p '#{window_width} #{window_height}' 2>/dev/null || echo '80 24')
+		else
+			read -r lines cols < <(stty size </dev/tty 2>/dev/null || echo '24 80')
+		fi
+		tmux new-session -ds "$name" -c "$dir" -x "$cols" -y "$lines"
+	fi
+	if [[ -n ${TMUX:-} ]]; then
+		tmux switch-client -t "=$name"
+	else
+		tmux attach-session -t "=$name"
+	fi
+}
+
+open_dir() {
+	local dir=$1 name
+	[[ -n $dir ]] || return 0
+	name=${dir##*/}
+	name=${name//[.:]/_}
+	switch_to "$name" "$dir"
+}
+
+case ${1:-} in
+--list) list_repos ;;
+--pick) pick_repo || exit 0 ;;
+--open) open_dir "${2:-}" ;;
+switch)
+	selected=$(list_sessions | fzf "${FZF_ARGS[@]}") || exit 0
+	[[ -n $selected ]] && switch_to "$selected"
+	;;
+*)
+	dir=$(pick_repo) || exit 0
+	open_dir "$dir"
+	;;
+esac

@@ -1,7 +1,19 @@
 {
-  "lastChangelogVersion": "0.84.4",
-  "defaultProvider": "openrouter",
-  "defaultModel": "deepseek/deepseek-v4.1-flash",
-  "theme": "custom",
-  "defaultThinkingLevel": "off"
+  "$schema": "https://pi.dev/schemas/settings.schema.json",
+  "lastChangelogVersion": "1.10.0",
+  "defaultProvider": "opencode-go",
+  "defaultModel": "deepseek-v4.1-flash",
+  "modelThinkingLevels": {
+    "opencode-go/deepseek-v4.1-flash": "high"
+  },
+  "compaction": {
+    "reserveTokens": 600000
+  },
+  "enabledModels": [
+    "opencode-go/deepseek-v4.1-flash",
+    "opencode-go/muse-ember-1.1"
+  ],
+  "defaultTools": [
+    "+codemode"
+  ]
 }

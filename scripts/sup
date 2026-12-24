@@ -1,0 +1,19 @@
+#!/usr/bin/env dash
+
+prompt=$*
+
+pi \
+	--provider opencode-go \
+	--model deepseek-v4.1-flash \
+	--thinking low \
+	--no-context-files \
+	--no-extensions \
+	--no-prompt-templates \
+	--no-session \
+	--no-skills \
+	--no-themes \
+	--no-tools \
+	--offline \
+	--system-prompt "you are cli helper, be brief" \
+	-p "$prompt" |
+	glow -
