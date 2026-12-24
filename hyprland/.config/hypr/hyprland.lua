@@ -7,56 +7,13 @@
 ------------------
 
 -- Match by EDID description so a different HDMI/DP port does not break the layout.
+-- Mini PC: single external monitor (Mi Monitor), no internal panel.
 local EXTERNAL_DESC = "Xiaomi Corporation Mi Monitor"
-local INTERNAL_DESC = "Chimei Innolux Corporation 0x15E7"
 local EXTERNAL = "desc:" .. EXTERNAL_DESC
-local INTERNAL = "desc:" .. INTERNAL_DESC
 
 -- Fallback for any monitor without an explicit rule.
 hl.monitor({ output = "", scale = 1 })
-
-local function is_external(mon)
-	return mon ~= nil and mon.description == EXTERNAL_DESC
-end
-
-local function apply_monitor_layout(external_connected)
-	if external_connected == nil then
-		external_connected = false
-		for _, mon in ipairs(hl.get_monitors({ all = true })) do
-			if is_external(mon) then
-				external_connected = true
-				break
-			end
-		end
-	end
-
-	if external_connected then
-		hl.monitor({ output = EXTERNAL, position = "0x0", supports_hdr = -1, disabled = false })
-		hl.monitor({ output = INTERNAL, disabled = true })
-	else
-		hl.monitor({ output = INTERNAL, scale = 1, supports_hdr = -1, disabled = false })
-	end
-end
-
-local function refresh()
-	apply_monitor_layout()
-end
-
-local function on_monitor(mon, connected)
-	if is_external(mon) then
-		apply_monitor_layout(connected)
-	end
-end
-
-hl.on("hyprland.start", refresh)
--- `hyprctl reload` clears monitor rules and re-runs this file, so apply again.
-hl.on("config.reloaded", refresh)
-hl.on("monitor.added", function(mon)
-	on_monitor(mon, true)
-end)
-hl.on("monitor.removed", function(mon)
-	on_monitor(mon, false)
-end)
+hl.monitor({ output = EXTERNAL, position = "0x0", supports_hdr = -1, disabled = false })
 
 -------------------------------
 ---- ENVIRONMENT VARIABLES ----
@@ -68,15 +25,10 @@ hl.env("QT_QPA_PLATFORMTHEME", "qt6ct")
 hl.env("QT_WAYLAND_DISABLE_WINDOWDECORATION", "1")
 hl.env("XDG_SESSION_DESKTOP", "Hyprland")
 hl.env("XDG_SESSION_TYPE", "wayland")
--- Hyprland renders on the Intel iGPU (card2/renderD129) and uses the NVIDIA GPU only
--- for the HDMI output. Do not force nvidia VA-API/GBM globally here: Chromium picks
--- renderD129 and then VA-API tries the nvidia driver, which crashes the GPU process
--- on video frames. Force nvidia per-app instead if needed.
+-- Hyprland renders directly on the AMD Radeon 780M (amdgpu).
 hl.env("HYPRCURSOR_THEME", "macOS")
 hl.env("HYPRCURSOR_SIZE", "28")
 hl.env("XCURSOR_SIZE", "28")
-hl.env("__GLX_VENDOR_LIBRARY_NAME", "nvidia")
-hl.env("NVD_BACKEND", "direct")
 hl.env(
 	"PATH",
 	"/home/h/.local/bin:/home/h/.pi/agent/bin:/home/h/.npm-global/bin:/home/h/.local/share/cargo/bin:/home/h/.local/share/go/bin:"

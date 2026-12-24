@@ -1,10 +1,8 @@
 #!/usr/bin/env dash
 
 # brightness up|down, 5% steps
-# - internal panel active: real backlight via brightnessctl (intel_backlight)
-# - external only: software dim via a Hyprland screen shader; the Mi Monitor
-#   has no DDC/CI, so its hardware backlight cannot be changed in software
-# override with STEP=, MIN_SOFT=
+# Mini PC: the Mi Monitor has no DDC/CI, so dim the output with a Hyprland
+# screen shader. override with STEP=, MIN_SOFT=
 
 case "$1" in
 	up|down) ;;
@@ -28,25 +26,6 @@ mkdir -p "${state%/*}" "$shader_dir"
 
 shader=$(hyprctl getoption decoration:screen_shader -j 2>/dev/null | jq -r '.str // empty')
 
-if hyprctl monitors -j 2>/dev/null | jq -e 'any(.[]; .name == "eDP-1")' >/dev/null 2>&1; then
-	# internal panel: hardware backlight
-	cur=$(brightnessctl -d intel_backlight -m info | awk -F, '{gsub(/%/, "", $4); print $4}')
-	[ -n "$cur" ] || exit 0
-	if [ "$dir" = up ]; then new=$((cur + step)); else new=$((cur - step)); fi
-	[ "$new" -gt 100 ] && new=100
-	[ "$new" -lt 1 ] && new=1
-	brightnessctl -d intel_backlight set "${new}%" >/dev/null
-
-	# drop a software dim shader left over from external-only mode
-	case "$shader" in
-		"$shader_dir"/*)
-			hyprctl eval 'hl.config({decoration = {screen_shader = ""}})' >/dev/null 2>&1
-			;;
-	esac
-	exit 0
-fi
-
-# external monitor: software dimming
 cur=100
 if [ -f "$state" ]; then
 	saved=$(cat "$state" 2>/dev/null)

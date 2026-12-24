@@ -2,6 +2,7 @@
 adw-gtk-theme
 age
 alacritty
+amd-ucode
 android-file-transfer
 android-tools
 apple_cursor
@@ -78,7 +79,6 @@ hyprpicker
 imagemagick
 inkscape
 inotify-tools
-intel-ucode
 inter-font
 iwd
 jdk-openjdk
@@ -91,9 +91,10 @@ lazygit
 lib32-gamemode
 lib32-mesa
 lib32-pipewire
+lib32-vulkan-radeon
 libpulse
 libqalculate
-libva-nvidia-driver
+libva-mesa-driver
 libva-utils
 libvips
 linux
@@ -111,6 +112,7 @@ luarocks
 man-db
 mangohud
 mediainfo
+mesa
 micro
 moar
 mods-bin
@@ -129,7 +131,6 @@ noto-fonts
 noto-fonts-cjk
 noto-fonts-emoji
 npm
-nvidia-open-dkms
 nvtop
 nwg-look
 openmp
@@ -218,6 +219,7 @@ upscayl-bin
 upx
 uv
 ventoy-bin
+vulkan-radeon
 vulkan-tools
 wget
 wine-mono

@@ -9,12 +9,12 @@ bootstrap: essential ssh paru stow system mirrors soft greetd misc theme
 
 # Essential bootstrap packages
 essential:
-	sudo pacman -S --needed age zsh stow rustup openssh ccache mold parallel pacman-contrib reflector greetd-tuigreet
+	sudo pacman -S --needed age zsh just stow rustup openssh ccache mold parallel pacman-contrib reflector greetd-tuigreet
 
 # Decrypt and install SSH key
 ssh:
 	mkdir -p ~/.ssh
-	age -d -o ~/.ssh/id_ed25519 ./ssh/.ssh/id_ed25519.age
+	@if [ -f ./ssh/.ssh/id_ed25519.age ]; then age -d -o ~/.ssh/id_ed25519 ./ssh/.ssh/id_ed25519.age; else echo "no ssh/.ssh/id_ed25519.age in repo; copy your ssh key manually"; fi
 
 # Build and install AUR helper paru
 paru:
@@ -62,7 +62,6 @@ misc:
 	sudo localectl set-locale LANG=en_IE.UTF-8
 	chsh -s /usr/bin/zsh
 	sudo ln -sf /usr/share/fontconfig/conf.avail/10-hinting-none.conf /etc/fonts/conf.d/
-	echo 'ddcci_backlight' | sudo tee /etc/modules-load.d/backlight.conf > /dev/null
 	sudo usermod -aG video $(whoami)
 
 # Apply GTK, font, and cursor theme settings
